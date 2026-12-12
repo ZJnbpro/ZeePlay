@@ -143,9 +143,13 @@ CarPlay display streams the iPhone offers.
 - **Another navigation app takes over**: when the iPhone's route updates name another app (source 0x13),
   e.g. Waze, which sends no turn-by-turn, after Google Maps, the last Google instruction is dropped instead of
   staying on the cluster and HUD.
-- **Finish time on the HUD at route start**: the guidance-active announce now goes out after the first arrow
-  and time left (and once the iPhone has sent the time left, or after 3 s); announced first, the HUD showed
-  no finish time until its navigation was switched off and on.
+- **Finish time on the HUD and cluster** (INaviInteraction.updateETAInfo): the stock navigation sends the
+  finish time separately from the turn info (NaviControllerProxy: remainTime s, arriveTime = now + remain in
+  epoch ms, remainDist m); ZeePlay did not, so the HUD showed 2:00 (time 0 in Kyiv) or nothing. Now sent with
+  every guidance update. The guidance-active announce also waits for the first arrow and time left.
+- **Maneuver diagnostics**: every new maneuver is logged to the session log with the iPhone's maneuver type,
+  the AMap icon, the exit number, the ids sent to the car and all raw 0x5202 parameters (junction type and
+  angles), to check the car arrows against what the iPhone sent.
 - **HUD only when the car allows it**: ZeePlay watches the car's projection states as the stock navigation
   (IDimProjectionScreenCallback: 65281/65282 HUD navigation allowed, 65280/65283 not), so with the car's
   *HUD navigation info* off the HUD stays empty. The callback only reports changes, so at start ZeePlay

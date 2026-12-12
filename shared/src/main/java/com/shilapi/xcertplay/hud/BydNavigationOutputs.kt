@@ -165,6 +165,8 @@ object BydNavigationOutputs {
                 arrivalEpochSeconds = apple.arrivalEpochSeconds,
                 remainingSeconds = apple.remainingSeconds,
                 remainingMeters = apple.remainingMeters,
+                appleType = apple.type,
+                raw = apple.raw,
             )
         }
     }

@@ -49,6 +49,8 @@ internal class ZeekrEcarxHudOutput(private val context: Context) : WindshieldHud
 
     // Cached INaviInteraction methods, resolved once the navi handle is obtained.
     private var mUpdateNavInfo: Method? = null
+    private var mUpdateEtaInfo: Method? = null
+    private var etaInfoCls: Class<*>? = null
     private var mTbtStart: Method? = null
     private var mTbtStop: Method? = null
 
@@ -109,6 +111,11 @@ internal class ZeekrEcarxHudOutput(private val context: Context) : WindshieldHud
         val remainMeters = guidance.remainingMeters?.coerceAtLeast(0) ?: 0L
         val info = buildInfo(turnId, guidance.distanceMeters.toLong(), guidance.road, remainSeconds, remainMeters)
         safe("navInfo") { mUpdateNavInfo?.invoke(n, info) }
+        if (remainSeconds > 0) safe("etaInfo") {
+            val arriveMs = System.currentTimeMillis() + remainSeconds * 1000L
+            mUpdateEtaInfo?.invoke(n, etaInfo(remainSeconds, arriveMs, remainMeters))
+        }
+        noteManeuver(guidance, turnId)
         // Windshield HUD: push the turn arrow + distance over ICarFunction (separate from the DIM).
         guidanceStatus.updateTurn(ZeekrEcarxTurnId.tla(guidance), guidance.distanceMeters, guidance.road,
             remainSeconds, remainMeters)
@@ -127,6 +134,32 @@ internal class ZeekrEcarxHudOutput(private val context: Context) : WindshieldHud
             lastTurnId = turnId; lastLogMs = now
             WheelKeyLog.note("Ecarx HUD: push icon=${guidance.icon} turnId=$turnId dist=${guidance.distanceMeters} road=${guidance.road} " +
                 "remain=${remainSeconds}s/${remainMeters}m arrival=${guidance.arrivalEpochSeconds} phoneRemain=${guidance.remainingSeconds}")
+        }
+    }
+
+    private var lastManeuverKey: String? = null
+
+    /** On every new maneuver: what the iPhone sent and what went to the car, into the session log. */
+    private fun noteManeuver(g: ClusterTurnGuidance, turnId: Int) {
+        val key = "${g.appleType}|${g.icon}|${g.roundaboutExit}|${g.raw}"
+        if (key == lastManeuverKey) return
+        lastManeuverKey = key
+        WheelKeyLog.note("Ecarx HUD: maneuver apple=${g.appleType} icon=${g.icon} exit=${g.roundaboutExit} " +
+            "turnId=$turnId tla=${ZeekrEcarxTurnId.tla(g)} dist=${g.distanceMeters} raw={${g.raw}}")
+    }
+
+    private fun etaInfo(remainSeconds: Long, arriveMs: Long, remainMeters: Long): Any {
+        val cls = etaInfoCls!!
+        return Proxy.newProxyInstance(cls.classLoader, arrayOf(cls)) { proxy, method, args ->
+            when (method.name) {
+                "getRemainTime" -> remainSeconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                "getArriveTime" -> arriveMs
+                "getRemainDist" -> remainMeters.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                "hashCode" -> System.identityHashCode(proxy)
+                "equals" -> proxy === args?.getOrNull(0)
+                "toString" -> "ZeekrEtaInfo(remain=$remainSeconds arrive=$arriveMs dist=$remainMeters)"
+                else -> defaultFor(method.returnType)
+            }
         }
     }
 
@@ -173,6 +206,12 @@ internal class ZeekrEcarxHudOutput(private val context: Context) : WindshieldHud
             val naviCls = Class.forName("com.ecarx.xui.adaptapi.diminteraction.INaviInteraction")
             naviInfoCls = Class.forName("com.ecarx.xui.adaptapi.diminteraction.INaviInteraction\$INavigationInfo")
             mUpdateNavInfo = naviCls.getMethod("updateNavigationInfo", naviInfoCls)
+            // The finish time on the HUD/cluster: the stock navigation sends it separately (updateETAInfo with
+            // arriveTime in epoch ms, NaviControllerProxy); without it the HUD showed 2:00 (time 0) at best.
+            runCatching {
+                etaInfoCls = Class.forName("com.ecarx.xui.adaptapi.diminteraction.INaviInteraction\$IEtaInfo")
+                mUpdateEtaInfo = naviCls.getMethod("updateETAInfo", etaInfoCls)
+            }.onFailure { WheelKeyLog.note("Ecarx HUD: no updateETAInfo (${it.javaClass.simpleName})") }
             mTbtStart = naviCls.getMethod("notifyTurnByTurnStarted")
             mTbtStop = naviCls.getMethod("notifyTurnByTurnStopped")
             navi = n
