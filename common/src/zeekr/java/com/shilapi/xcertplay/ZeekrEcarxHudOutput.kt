@@ -248,6 +248,9 @@ internal class ZeekrEcarxHudOutput(private val context: Context) : WindshieldHud
                 "getNavigationStatus" -> 0          // stock leaves naviStatus at 0
                 "getETA" -> remainSeconds
                 "getDistanceToDestination" -> remainMeters
+                // No second turn: the stock NaviInfoToDim.reset() value (its second turn is a raw AMap id, -1 = none);
+                // the default 0 would be a real (if blank) maneuver id.
+                "getSecondTurnId" -> -1
                 else -> defaultFor(method.returnType)
             }
         }
