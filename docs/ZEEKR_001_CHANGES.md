@@ -217,12 +217,13 @@ Only in the `diplay.edition=zeekr` build (standard/BYD defaults are unchanged); 
 saved are kept.
 
 - HUD content: the CarPlay map in the stock HUD window for the model; cluster map like the stock navigation;
-  cluster map, media integration, HUD and dark HUD on.
+  cluster map, media integration, HUD on; the HUD map in the CarPlay theme.
 - App theme follows the car's day/night (Auto); CarPlay itself already follows the system by default.
 - Car Bluetooth off during wireless CarPlay.
 - The car hotspot is turned on automatically when ZeePlay opens and before a wireless connection.
 - The car's status bar and dock stay visible over CarPlay.
 - Battery and wheel speed / gear sent to the iPhone.
+- The car's GPS position sent to the iPhone (location reporting); precise location is asked at startup if missing.
 - Car hotspot read automatically before connecting and when the app returns (direct read, platform-signed
   builds); the car's hotspot is never written to on Zeekr, and without the signature the hand-entered
   details are used.

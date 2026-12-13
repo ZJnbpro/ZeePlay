@@ -637,7 +637,8 @@ object AirPlayPersistence {
 
     fun loadLocationReportingEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_LOCATION_REPORTING_ENABLED, false)
+            // Zeekr: on by default, the car's GPS to the iPhone (the startup asks for precise location if missing).
+            .getBoolean(KEY_LOCATION_REPORTING_ENABLED, com.shilapi.xcertplay.host.BuildConfig.IS_ZEEKR)
 
     fun saveLocationReportingEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
