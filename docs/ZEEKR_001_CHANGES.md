@@ -147,6 +147,11 @@ CarPlay display streams the iPhone offers.
   finish time separately from the turn info (NaviControllerProxy: remainTime s, arriveTime = now + remain in
   epoch ms, remainDist m); ZeePlay did not, so the HUD showed 2:00 (time 0 in Kyiv) or nothing. Now sent with
   every guidance update. The guidance-active announce also waits for the first arrow and time left.
+- **HUD theme**: the windshield map takes the appearance ZeePlay gives CarPlay (its theme setting: light,
+  dark, or automatic from the car, e.g. dark in a tunnel), sent per HUD display (setNightMode with displayUUID),
+  and again 1.5 s and 4 s after the map is shown (the first map of a daytime session once came out light).
+  The roads-only filter applies to the dark map only. Setting "HUD map in the CarPlay theme" (on by default);
+  off keeps the HUD always dark.
 - **Maneuver diagnostics**: every new maneuver is logged to the session log with the iPhone's maneuver type,
   the AMap icon, the exit number, the ids sent to the car and all raw 0x5202 parameters (junction type and
   angles), to check the car arrows against what the iPhone sent.

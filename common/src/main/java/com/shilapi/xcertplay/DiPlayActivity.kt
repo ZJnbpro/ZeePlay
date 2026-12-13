@@ -5167,9 +5167,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             markReconnectNeeded()
         }
         toggle(card, getString(R.string.settings_zeekr_hud_dark), getString(R.string.settings_zeekr_hud_dark_description),
-            ZeekrHudSettings.darkEnabled(this)) {
-            ZeekrHudSettings.setDarkEnabled(this, it)
-            markReconnectNeeded()
+            ZeekrHudSettings.followTheme(this)) {
+            ZeekrHudSettings.setFollowTheme(this, it)
         }
         toggle(card, getString(R.string.settings_zeekr_hud_roads_only), getString(R.string.settings_zeekr_hud_roads_only_description),
             ZeekrHudSettings.roadsOnly(this)) {

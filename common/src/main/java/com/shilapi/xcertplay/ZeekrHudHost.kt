@@ -50,7 +50,7 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
             if (presentation == null) {
                 val p = ZeekrHudPresentation(activity, display, ZeekrHudSettings.roadsOnly(activity)) { s -> activity.runOnUiThread { onSurface(s) } }
                 p.setOnDismissListener { if (presentation === p) { presentation = null; onSurface(null) } }
-                runCatching { p.show(); presentation = p; lastLayout = null; p.setCovered(showing == SHOW_NONE) }
+                runCatching { p.show(); presentation = p; lastLayout = null; p.setCovered(showing == SHOW_NONE); p.setRoadsFilter(lastNight ?: true) }
                     .onFailure { Log.w(TAG, "HUD presentation failed: ${it.message}") }
             }
         }
@@ -84,7 +84,14 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
         CarPlayNavigationState.setTurnGuidance(com.shilapi.xcertplay.hud.BydNavigationOutputs.turnGuidanceNow())
         arHud.tick(CarPlayNavigationState.guiding)
         apply()
-        CarPlayNavigationState.setHudNightMode(if (ZeekrHudSettings.darkEnabled(activity)) true else null)
+        // Each HUD screen's own appearance: the one ZeePlay uses for CarPlay (light/dark/auto from the car), or dark.
+        val night = if (ZeekrHudSettings.followTheme(activity)) carPlayNight else true
+        CarPlayNavigationState.setHudNightMode(night)
+        if (night != lastNight) {
+            lastNight = night
+            WheelKeyLog.note("HUD host: appearance ${if (night) "dark" else "light"}")
+            activity.runOnUiThread { presentation?.setRoadsFilter(night) }
+        }
         applyLayout()
     }
 
@@ -154,6 +161,7 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
     private var nearTurn = false
 
     /** The content to show now, from the mode, guidance and (auto) the distance to the manoeuvre. */
+    private var lastNight: Boolean? = null
     private var shownAtMs = 0L
     private var nightResends = 0
     private var hudAskedAtMs = 0L
@@ -288,6 +296,9 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
         @Volatile private var live: ZeekrHudHost? = null
         private const val SHOW_NONE = -1
         private const val HUD_ANSWER_WAIT_MS = 3_000L
+
+        /** ZeePlay's current CarPlay appearance (CarPlayHostActivity's night mode), for the HUD screens. */
+        @Volatile @JvmStatic var carPlayNight: Boolean = true
         private val NIGHT_RESEND_MS = longArrayOf(1_500L, 4_000L)
         private const val TAG = "Zeekr-HUD"
         private val ALL_HUD_STREAM_TYPES =

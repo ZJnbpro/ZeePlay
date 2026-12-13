@@ -140,8 +140,25 @@ internal class ZeekrHudPresentation(
      * parks) is below it and goes black, which the projector does not light; roads, labels and the route
      * line are brighter and stay. The decoder renders into the SurfaceTexture as into a SurfaceView.
      */
+    private var roadsTexture: android.view.TextureView? = null
+    private var roadsPaint: android.graphics.Paint? = null
+    private var roadsFilterOn = true
+
+    /**
+     * The roads-only filter suits the dark map only: on a light (daytime) map it would leave the bright land
+     * lit. Off draws the HUD texture as it is. No-op without roads only.
+     */
+    fun setRoadsFilter(on: Boolean) {
+        val tv = roadsTexture ?: return
+        if (on == roadsFilterOn) return
+        roadsFilterOn = on
+        tv.setLayerPaint(if (on) roadsPaint else null)
+        Log.i(TAG, "HUD roads-only filter $on")
+    }
+
     private fun roadsOnlyView(): android.view.View {
         val tv = android.view.TextureView(context)
+        roadsTexture = tv
         val k = 255f / (255f - ROADS_ONLY_BLACK)
         val off = -ROADS_ONLY_BLACK * k
         val matrix = android.graphics.ColorMatrix(floatArrayOf(
@@ -150,7 +167,8 @@ internal class ZeekrHudPresentation(
             0f, 0f, k, 0f, off,
             0f, 0f, 0f, 1f, 0f,
         ))
-        tv.setLayerPaint(android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(matrix) })
+        roadsPaint = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(matrix) }
+        tv.setLayerPaint(if (roadsFilterOn) roadsPaint else null)
         tv.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(texture: android.graphics.SurfaceTexture, width: Int, height: Int) {
                 Log.i(TAG, "HUD texture created (roads only)")
