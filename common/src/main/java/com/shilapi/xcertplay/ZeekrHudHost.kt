@@ -154,6 +154,8 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
     private var nearTurn = false
 
     /** The content to show now, from the mode, guidance and (auto) the distance to the manoeuvre. */
+    private var shownAtMs = 0L
+    private var nightResends = 0
     private var hudAskedAtMs = 0L
     private var hudNoAnswerLogged = false
 
@@ -212,6 +214,15 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
             if (next != SHOW_NONE) {
                 ZeekrDimProjection.notify(activity, ZeekrDimProjection.ACTION_HUD, next == ZeekrHudSettings.MODE_CARD)
             }
+            shownAtMs = if (next != SHOW_NONE) android.os.SystemClock.uptimeMillis() else 0L
+            nightResends = 0
+        }
+        // The dark HUD appearance goes with showUI, but the first HUD map of a session once came out light (the
+        // phone-wide appearance, daytime): send it again shortly after the map is up.
+        if (shownAtMs != 0L && nightResends < NIGHT_RESEND_MS.size &&
+            android.os.SystemClock.uptimeMillis() - shownAtMs >= NIGHT_RESEND_MS[nightResends]) {
+            nightResends++
+            CarPlayNavigationState.reapplyHudNightMode()
         }
         val state = "guiding=$guiding owns=${CarPlayNavigationState.phoneOwnsGuidance} " +
             "route=${CarPlayNavigationState.routeGuidanceActive} mode=${ZeekrHudSettings.mode(activity)} " +
@@ -277,6 +288,7 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
         @Volatile private var live: ZeekrHudHost? = null
         private const val SHOW_NONE = -1
         private const val HUD_ANSWER_WAIT_MS = 3_000L
+        private val NIGHT_RESEND_MS = longArrayOf(1_500L, 4_000L)
         private const val TAG = "Zeekr-HUD"
         private val ALL_HUD_STREAM_TYPES =
             listOf(AirPlayInfoPlist.STREAM_TYPE_CARD_SCREEN, AirPlayInfoPlist.STREAM_TYPE_MAP_SCREEN)
