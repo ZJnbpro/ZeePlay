@@ -57,6 +57,8 @@ class CarPlayHostSettingsTest {
 
     @Before fun setUp() {
         activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
+        // Location reporting is on by default in the Zeekr edition; these startups model it off.
+        AirPlayPersistence.saveLocationReportingEnabled(activity, false)
         controllers = mockConstruction(CarPlayController::class.java)
         (field("teardownExecutor") as ExecutorService).shutdownNow()
         setField("teardownExecutor", PausedExecutorService())

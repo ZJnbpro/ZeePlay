@@ -39,6 +39,8 @@ class WirelessPermissionRefusalTest {
         CarPlayBackgroundSession.clear()
         context.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
         AirPlayPersistence.saveWirelessEnabled(context, true)
+        // Location reporting is on by default in the Zeekr edition; the wireless request is what is tested here.
+        AirPlayPersistence.saveLocationReportingEnabled(context, false)
         AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.WIFI_P2P)
         // Not the built-in identity, which needs the private assets of a real build.
         AirPlayPersistence.saveMfiTarget(context, MfiTarget.USB_CH341)
