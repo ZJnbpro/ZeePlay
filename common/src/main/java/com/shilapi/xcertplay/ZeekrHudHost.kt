@@ -37,6 +37,7 @@ class ZeekrHudHost(private val activity: Activity, private val sink: AndroidMedi
     /** Show the HUD presentation and start the pump; no-op without a HUD display. */
     fun start() {
         ZeekrDimProjection.watch(activity)
+        ZeekrDimProjection.watchCustomKey(activity)
         // One HUD host at a time: a host left from an earlier screen or session is stopped first.
         synchronized(Companion) {
             live?.takeIf { it !== this }?.stop()

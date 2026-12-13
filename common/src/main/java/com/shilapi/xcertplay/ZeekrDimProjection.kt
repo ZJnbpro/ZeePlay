@@ -85,6 +85,46 @@ internal object ZeekrDimProjection {
         }.onFailure { if (it is ClassNotFoundException || it is NoSuchMethodException) unavailable = true }
     }
 
+    private var mfswCallback: Any? = null
+
+    /**
+     * Diagnostics: listen to the steering wheel's programmable (custom) key as the car reports it to Android
+     * (DimInteraction.IMFSWObserver: CAR_SETTING_MFSW_CUSTOM_KEY_ACTION_REPLY type/action/keyEvent, and the
+     * key's state reply), to find out whether ZeePlay can hang its own action (Siri) on it. Logs only.
+     */
+    fun watchCustomKey(context: Context) {
+        if (unavailable || mfswCallback != null) return
+        runCatching {
+            val instance = dimInstance(context) ?: return
+            val cbCls = Class.forName("com.ecarx.xui.adaptapi.diminteraction.DimInteraction\$IMFSWObserver")
+            val cb = Proxy.newProxyInstance(cbCls.classLoader, arrayOf(cbCls)) { proxy, method, args ->
+                when (method.name) {
+                    "hashCode" -> System.identityHashCode(proxy)
+                    "equals" -> proxy === args?.getOrNull(0)
+                    "toString" -> "ZeePlayCustomKeyWatcher"
+                    else -> {
+                        WheelKeyLog.note("Custom key: ${method.name}(${args?.joinToString { describe(it) } ?: ""})")
+                        null
+                    }
+                }
+            }
+            val ok = instance.javaClass.getMethod("registerMFSWKeyEventCallback", cbCls).invoke(instance, cb)
+            mfswCallback = cb
+            WheelKeyLog.note("Custom key: watching the wheel's programmable key (registered=$ok)")
+        }.onFailure { WheelKeyLog.note("Custom key: watch failed ${it.javaClass.simpleName}") }
+    }
+
+    /** An argument for the log; the knob infos are interfaces, so read their getters. */
+    private fun describe(v: Any?): String = when (v) {
+        null -> "null"
+        is Array<*> -> v.joinToString(prefix = "[", postfix = "]") { describe(it) }
+        is Number, is Boolean, is String -> v.toString()
+        else -> runCatching {
+            v.javaClass.methods.filter { it.parameterCount == 0 && it.name.startsWith("get") && it.declaringClass != Any::class.java }
+                .joinToString(prefix = "{", postfix = "}") { m -> "${m.name.removePrefix("get")}=${runCatching { m.invoke(v) }.getOrNull()}" }
+        }.getOrDefault(v.toString())
+    }
+
     private fun onState(state: Int) {
         when (state) {
             1, 2 -> clusterAllowed = true
