@@ -7015,6 +7015,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             DiagnosticRedactor.redact(line)?.let { appendLine(it) }
         }
         appendLine()
+        if (com.shilapi.xcertplay.host.BuildConfig.IS_ZEEKR) {
+            appendLine("--- Dolby Atmos readiness (Zeekr) ---")
+            appendLine(runCatching { ZeekrAtmosProbe.report(appContext) }.getOrElse { "failed ${it.javaClass.simpleName}" })
+            appendLine()
+        }
         appendLine("--- Standalone HUD compatibility ---")
         appendLine(BydOutputSettings.standaloneHudDiagnosticReport(appContext))
         appendLine()
