@@ -22,6 +22,8 @@ internal data class BydAppleManeuver(
     val remainingSeconds: Long? = null,
     val remainingMeters: Long? = null,
     val arrivalEpochSeconds: Long? = null,
+    /** Every parameter of the maneuver's 0x5202 update, compact, for diagnostics (junction angles etc.). */
+    val raw: String = "",
 )
 
 internal enum class BydHudRouteChange {
@@ -45,8 +47,14 @@ internal class BydHudRouteState(
     private val keepAcrossNoRoute: Boolean = false,
     private val noRouteHideNs: Long = NO_ROUTE_HIDE_NS,
     private val wallMillis: () -> Long = System::currentTimeMillis,
+    /**
+     * Drop the kept maneuvers when the navigation source (0x13, the app's name) changes to another app:
+     * an app without turn-by-turn (Waze) taking over from Google Maps sends route updates with its own name
+     * and no maneuvers, which otherwise kept Google's last instruction on screen.
+     */
+    private val followSource: Boolean = false,
 ) {
-    private data class Maneuver(val type: Int, val drivingSide: Int, val afterRoad: String)
+    private data class Maneuver(val type: Int, val drivingSide: Int, val afterRoad: String, val raw: String = "")
 
     private val maneuvers = mutableMapOf<Int, Maneuver>()
     private var routeActive = false
@@ -61,6 +69,7 @@ internal class BydHudRouteState(
     private var lastRouteUpdateNs: Long? = null
     private var noRouteSinceNs: Long? = null
     private var holdingAcrossDrop = false
+    private var source: String? = null
 
     fun accept(messageId: Int, payload: ByteArray): BydHudRouteChange {
         if (!validTlvs(payload)) return BydHudRouteChange.NONE
@@ -90,7 +99,7 @@ internal class BydHudRouteState(
         val maneuver = activeManeuver() ?: return null
         return BydAppleManeuver(
             distanceMeters, maneuver.type, maneuver.drivingSide,
-            roadFor(maneuver), remainingSeconds, remainingMeters, arrivalEpochSeconds,
+            roadFor(maneuver), remainingSeconds, remainingMeters, arrivalEpochSeconds, maneuver.raw,
         )
     }
 
@@ -157,8 +166,10 @@ internal class BydHudRouteState(
         var distance: Int? = null
         var firstManeuver: Int? = null
         var listPresent = false
+        var newSource: String? = null
         forEachTlv(data) { type, value, valueLength ->
             when {
+                type == 0x13 -> newSource = utf8(data, value, valueLength)
                 type == 0x01 && valueLength >= 1 -> state = data[value].toInt() and 0xff
                 type == 0x03 -> currentRoad = utf8(data, value, valueLength)
                 type == 0x05 && valueLength >= 8 -> arrivalEpochSeconds = u64(data, value).takeIf { it > 0 }
@@ -177,6 +188,22 @@ internal class BydHudRouteState(
             }
         }
 
+        val named = newSource
+        if (followSource && !named.isNullOrEmpty()) {
+            val before = source
+            source = named
+            if (before != null && before != named) {
+                maneuvers.clear()
+                activeIndex = -1
+                emptyListSinceNs = null
+                if (firstManeuver == null) {
+                    arrivalEpochSeconds = null
+                    remainingSeconds = null
+                    remainingAtMillis = null
+                    remainingMeters = null
+                }
+            }
+        }
         // Only NoRouteSet (0) and Arrived (2) end the route. A wireless handoff often sends
         // NoRouteSet while the session is still coming back — keep the overlay instruction then.
         if (state == 0 || state == 2) {
@@ -212,8 +239,26 @@ internal class BydHudRouteState(
                 id == 0x08 && valueLength >= 1 -> drivingSide = data[value].toInt() and 0xff
             }
         }
-        if (index != null && type != null) maneuvers[index!!] = Maneuver(type!!, drivingSide, afterRoad)
+        if (index != null && type != null) maneuvers[index!!] = Maneuver(type!!, drivingSide, afterRoad, describe(data))
         return if (current() != null) BydHudRouteChange.GUIDANCE else BydHudRouteChange.NONE
+    }
+
+    /** "id:value" for each parameter: numbers for 1/2/4 bytes, 16-bit lists for longer, text for 0x02/0x04. */
+    private fun describe(data: ByteArray): String {
+        val parts = ArrayList<String>()
+        forEachTlv(data) { id, value, length ->
+            val text = when {
+                id == 0x02 || id == 0x04 || id == 0x06 -> "\"" + utf8(data, value, length).take(40) + "\""
+                length == 1 -> (data[value].toInt() and 0xff).toString()
+                length == 2 -> u16(data, value).toShort().toString()
+                length == 4 -> u32(data, value).toString()
+                length % 2 == 0 && length <= 32 ->
+                    (0 until length / 2).joinToString(",", "[", "]") { u16(data, value + it * 2).toShort().toString() }
+                else -> "${length}b"
+            }
+            parts += "${Integer.toHexString(id)}:$text"
+        }
+        return parts.joinToString(" ")
     }
 
     private inline fun forEachTlv(data: ByteArray, block: (Int, Int, Int) -> Unit) {

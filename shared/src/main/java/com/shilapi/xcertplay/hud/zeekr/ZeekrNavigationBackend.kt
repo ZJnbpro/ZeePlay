@@ -23,7 +23,7 @@ object ZeekrNavigationBackend : NavigationHudBackend {
 
     @Volatile private var app: Context? = null
     @Volatile private var hud: ZeekrHabHudOutput? = null
-    private val route = BydHudRouteState()
+    private val route = BydHudRouteState(followSource = true)
     @Volatile private var sdk: ZeekrHudSdk? = null
     private var hudActive = false
 
@@ -50,7 +50,8 @@ object ZeekrNavigationBackend : NavigationHudBackend {
         if (g != null) {
             val apple = route.currentApple()
             val guidance = ZeekrHudGuidance(
-                icon = g.gaode,
+                // AMap NEW_ICON vocabulary, not ours (one apart: unconverted, left and right were swapped).
+                icon = ZeekrHudTurnId.amapIcon(g.gaode),
                 roundaboutExit = roundaboutExitOf(g.gaode),
                 distanceMeters = g.distanceMeters,
                 road = g.road,

@@ -94,6 +94,7 @@ object SettingsBackupCodec {
     private val DIPLAY_KEYS = setOf(
         "auto_connect",
         "connect_on_phone_bluetooth",
+        "ask_which_iphone",
         "default_connection_mode",
         "settings_force_full_layout",
         "app_appearance_button",
@@ -103,7 +104,7 @@ object SettingsBackupCodec {
     )
     // The diplay file's getBoolean / getInt / getString keys; settings_gesture_fingers is shared with the main file.
     private val DIPLAY_BOOLEAN_KEYS = setOf(
-        "auto_connect", "connect_on_phone_bluetooth", "settings_force_full_layout",
+        "auto_connect", "connect_on_phone_bluetooth", "ask_which_iphone", "settings_force_full_layout",
     )
     private val DIPLAY_INT_KEYS = setOf("settings_gesture_fingers")
     private val DIPLAY_STRING_KEYS = setOf("default_connection_mode")
@@ -113,7 +114,7 @@ object SettingsBackupCodec {
     private val PICTURE_KEYS = CarPlayPicture.keys.toSet()
     // The driver's choices only. "ignore_off_report" records what one car's firmware reports, so it stays out.
     private val CAR_HOTSPOT_KEYS = setOf("auto_enable", "config_write")
-    private val ZEEKR_INTERACTION_KEYS = setOf("media_enabled", "auto_select", "controls_enabled")
+    private val ZEEKR_INTERACTION_KEYS = setOf("media_enabled", "auto_select", "controls_enabled", "cluster_stock_layout", "cluster_layout_mode")
     private val FILES = mapOf(
         "xcertplay_airplay" to Policy.Allow(AIRPLAY_KEYS, AIRPLAY_PREFIXES, types = AIRPLAY_TYPES),
         "diplay" to Policy.Allow(DIPLAY_KEYS, types = DIPLAY_TYPES),

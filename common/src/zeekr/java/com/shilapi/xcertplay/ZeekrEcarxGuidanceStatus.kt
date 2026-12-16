@@ -41,6 +41,9 @@ internal class ZeekrEcarxGuidanceStatus(private val context: Context) {
     private var lastTla: String? = null
     private var lastTlaLogMs = 0L
 
+    /** Whether guidance active (1) was announced last. */
+    val active: Boolean get() = lastSent == 1
+
     /** Announce guidance active (1) or stopped (0). No-op if already in that state. */
     fun setActive(active: Boolean) {
         val want = if (active) 1 else 0
@@ -99,12 +102,16 @@ internal class ZeekrEcarxGuidanceStatus(private val context: Context) {
      * vCurrRoadNameNavingSeN carry data; the rest stay at the byte[0] defaults the stock map emits.
      * [turnType] is the ECARX TurnType code (see ZeekrEcarxTurnId.tla).
      */
-    fun updateTurn(turnType: Int, distanceMeters: Int, road: String) {
-        val key = "$turnType|$distanceMeters|$road"
+    /**
+     * [remainSeconds]/[remainMeters]: the route's remaining time and distance (vRouteRemain), as the stock
+     * navigation fills them from its routeRemain; 0 when CarPlay has not sent them.
+     */
+    fun updateTurn(turnType: Int, distanceMeters: Int, road: String, remainSeconds: Long = 0, remainMeters: Long = 0) {
+        val key = "$turnType|$distanceMeters|$road|$remainSeconds|$remainMeters"
         if (key == lastTla) return
         lastTla = key
         val fn = ensureCarFunction() ?: return
-        val json = tlaPayload(turnType, distanceMeters, road)
+        val json = tlaPayload(turnType, distanceMeters, road, remainSeconds, remainMeters)
         val bytes = json.toByteArray(Charsets.UTF_8)
         val rc = runCatching {
             val m = fn.javaClass.getMethod(
@@ -126,7 +133,7 @@ internal class ZeekrEcarxGuidanceStatus(private val context: Context) {
     }
 
     /** Full IdtTLAMainAction Gson JSON; only first-turn fields carry data. */
-    private fun tlaPayload(turn: Int, dist: Int, road: String): String =
+    private fun tlaPayload(turn: Int, dist: Int, road: String, remainSeconds: Long, remainMeters: Long): String =
         "{" +
             "\"isValidate\":false," +
             "\"vChargeStationRemain\":{\"isValidate\":false}," +
@@ -141,7 +148,7 @@ internal class ZeekrEcarxGuidanceStatus(private val context: Context) {
             "\"vPathIDSeN\":{\"value\":0}," +
             "\"vRoadLevelForNavingSeN\":{\"value\":0}," +
             "\"vRoundaboutOutAngle\":{\"value\":0}," +
-            "\"vRouteRemain\":{\"isValidate\":true,\"vRemainDist\":{\"value\":0},\"vRemainTime\":{\"value\":0}}," +
+            "\"vRouteRemain\":{\"isValidate\":true,\"vRemainDist\":{\"value\":$remainMeters},\"vRemainTime\":{\"value\":$remainSeconds}}," +
             "\"vSecondTurn\":{\"value\":0}," +
             "\"vSecondTurnDis\":{\"value\":0}," +
             "\"vViaRemain\":{\"isValidate\":false}" +

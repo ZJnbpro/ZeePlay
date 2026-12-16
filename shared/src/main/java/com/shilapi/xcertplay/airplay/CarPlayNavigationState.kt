@@ -70,6 +70,15 @@ object CarPlayNavigationState {
         for (session in hudSessions) session.applyHudNightMode()
     }
 
+    /**
+     * Send the HUD screens' appearance again (Zeekr): set right with showUI, the iPhone sometimes still drew
+     * the first HUD map of a session in the phone-wide (light) appearance.
+     */
+    fun reapplyHudNightMode() {
+        if (hudNightMode == null) return
+        for (session in hudSessions) session.applyHudNightMode()
+    }
+
     @Volatile private var lastModesSummary: String? = null
 
     /** Parse the phone's modes message; set [phoneOwnsGuidance] from the turn-by-turn app state. */

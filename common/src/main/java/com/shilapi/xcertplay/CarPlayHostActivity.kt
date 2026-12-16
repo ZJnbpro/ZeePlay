@@ -481,6 +481,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var clusterPresentation: ClusterMapPresentation? = null
     private var clusterSurface: Surface? = null
     private var zeekrHudHost: ZeekrHudHost? = null
+    private var zeekrClusterAuto: ZeekrClusterAuto? = null
     private var clusterMonitor: DiLink51ClusterMonitor? = null
     private var detectedCluster = ClusterActivityState.Snapshot(null, false)
     // Keep one surface per layer alive, including while its map card is hidden.
@@ -656,6 +657,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             initialNight = darkMode,
             onNightChanged = { night ->
                 darkMode = night
+                ZeekrHudHost.carPlayNight = night
                 if (hostAppearanceResumed) AppAppearanceRuntime.publishHost(this, night)
                 refreshAppAppearance()
                 paintWaitingScreen()
@@ -942,6 +944,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         lastConfiguration = Configuration(resources.configuration)
         darkMode = savedInstanceState?.getBoolean("carplay_night_active")
             ?: nightModeOrNull(resources.configuration.uiMode) ?: false
+        ZeekrHudHost.carPlayNight = darkMode
         appNight = resolveAppNightNow(darkMode)
         logThemeState(ThemeModeDiagnostics.Source.CREATE, resources.configuration)
         advancedAudioChannelMappingSupported =
@@ -1253,6 +1256,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         isActivityStarted = true
+        // CarPlay came on screen, new or reused (a USB attach brings back the open screen): a question
+        // covered earlier in DiPlay must not start wireless later.
+        StartupPhonePicker.coveredAutomaticQuestion = false
         logThemeState(ThemeModeDiagnostics.Source.START, resources.configuration)
         mainHandler.removeCallbacks(pollConfiguration)
         mainHandler.post(pollConfiguration)
@@ -1642,6 +1648,24 @@ open class CarPlayHostActivity : ComponentActivity() {
         override fun onDisplayChanged(displayId: Int) = Unit
     }
 
+    /**
+     * Zeekr: the stock navigation's cluster window for this model (ZeekrClusterPreset), when the driver keeps
+     * "Like the stock navigation" on and the panel is a Zeekr cluster; null keeps the marker placement.
+     */
+    private fun zeekrClusterPreset(display: android.view.Display, width: Int, height: Int):
+        com.shilapi.xcertplay.hud.zeekr.ZeekrClusterPreset? {
+        if (!BuildConfig.IS_ZEEKR || !ZeekrClusterDisplay.matches(display, width, height)) return null
+        val type = com.shilapi.xcertplay.hud.zeekr.ZeekrClusterPreset.readVehicleType()
+        if (!ZeekrInteractionSettings.clusterStockLayout(this)) {
+            appendLog("Cluster preset: off (manual marker); vehicle=${type ?: "unknown"} panel=${width}x$height")
+            return null
+        }
+        val preset = com.shilapi.xcertplay.hud.zeekr.ZeekrClusterPreset.select(width, height)
+        appendLog("Cluster preset: vehicle=${type ?: "unknown"} panel=${width}x$height -> " +
+            (preset?.describe() ?: "none for this panel (manual marker)"))
+        return preset
+    }
+
     private fun clusterDisplayConfig(): AirPlayDisplayConfig? {
         adbClusterConfigured = false
         clusterStreamOnDisplay = false
@@ -1701,6 +1725,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 val requestedScale = AirPlayPersistence.loadClusterMapScalePercent(this)
                 val smallWindow = smallWindowActive()
                 requestedSmallWindowForStream = smallWindow
+                val zeekrPreset = zeekrClusterPreset(display, size.x, size.y)
                 fun streamAt(scale: Int) = CarPlayClusterDisplay.config(
                     size.x,
                     size.y,
@@ -1712,6 +1737,10 @@ open class CarPlayHostActivity : ComponentActivity() {
                     else AirPlayPersistence.loadClusterMarkerXPercent(this),
                     markerYPercent = if (smallWindow) AirPlayPersistence.loadClusterSmallWindowMarkerYPercent(this)
                     else AirPlayPersistence.loadClusterMarkerYPercent(this),
+                    windowSafeArea = zeekrPreset?.let { preset ->
+                        val turnCard = CarPlayClusterDisplay.usesOfficialTurnCard(AirPlayPersistence.loadClusterContent(this));
+                        { w: Int, h: Int -> preset.safeArea(w, h, turnCard) }
+                    },
                 )
                 val requested = streamAt(requestedScale)
                 // The smaller-map preset enlarges the encoded canvas beyond this panel. Probe
@@ -2089,6 +2118,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (MapMirrors.onChanged === mirrorsChanged) MapMirrors.onChanged = null
         stopPlayerSettings?.invoke(); stopPlayerSettings = null
         dismissClusterPresentation()
+        // Their tickers and HUD presentation outlive the activity otherwise: an old, dead HUD presentation
+        // on top of the new one blanked the HUD after reconnects.
+        zeekrHudHost?.stop()
+        zeekrHudHost = null
+        zeekrClusterAuto?.stop()
+        zeekrClusterAuto = null
         mainHandler.removeCallbacks(applyDisplaySize)
         mainHandler.removeCallbacks(recheckSizeAfterVideoPlayer)
         videoPlayerSettling = false
@@ -5240,6 +5275,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             hudMapHeightPixels = ZeekrHudSettings.mapStreamSize(this).second,
             hudMapMarkerHorizontal = ZeekrHudSettings.markerHorizontal(this),
             hudMapMarkerVertical = ZeekrHudSettings.markerVertical(this),
+            // Stock placement: the map's safe area centred on the stock car position in the model's map window.
+            hudMapSafeArea = ZeekrHudSettings.stockPreset(this)?.let { preset ->
+                val (w, h) = preset.mapStreamSize()
+                preset.mapSafeArea(w, h)
+            },
             mediaSeekKeys = AirPlayPersistence.loadWheelLongPressSeek(this),
         )
     }
@@ -5583,6 +5623,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                     clusterSurface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
                     zeekrHudHost?.stop()
                     zeekrHudHost = null
+                    zeekrClusterAuto?.stop()
+                    zeekrClusterAuto = null
                     clearIphoneCornerMask()
                     CarPlayBackgroundSession.active = false
                     callPopupSessionReady = false
@@ -5869,6 +5911,16 @@ open class CarPlayHostActivity : ComponentActivity() {
         // Zeekr windshield HUD: show the CarPlay card/map stream there, by analogy with the cluster.
         zeekrHudHost?.stop()
         zeekrHudHost = if (zeekrHudDisplayPresent()) ZeekrHudHost(this, renderer).also { runCatching { it.start() } } else null
+        // Zeekr cluster like the stock navigation: day/night and the turn card near a manoeuvre.
+        zeekrClusterAuto?.stop()
+        zeekrClusterAuto = if (com.shilapi.xcertplay.host.BuildConfig.IS_ZEEKR)
+            ZeekrClusterAuto(this, { controller }) { dx, dy, grid, preset, fade ->
+                runOnUiThread {
+                    clusterPresentation?.setStreamShift(dx, dy)
+                    clusterPresentation?.setCalibrationGrid(grid, preset)
+                    clusterPresentation?.setWindowFade(fade?.outer, fade?.inner)
+                }
+            }.also { runCatching { it.start() } } else null
         MapMirrors.reapply()
         val media = createMediaEngine(renderer)
         val pairings = AirPlayPersistence.loadPairings(this) { id, key ->
@@ -7399,6 +7451,7 @@ internal object CarPlayBackgroundSession {
     @Synchronized
     fun store(controller: CarPlayController, sink: AndroidMediaSink, width: Int, height: Int,
         owner: Any, display: CarPlaySessionDisplay, stop: (() -> Unit) -> Unit) {
+        StartupPhonePicker.coveredAutomaticQuestion = false
         if (this.controller !== controller) {
             callPopupReady = false
             hotspotReady = null
