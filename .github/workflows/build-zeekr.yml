@@ -1,0 +1,32 @@
+name: Build ZEEKR Jar
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-zeekr.yml'
+      - 'gradle/editions/zeekr.properties'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Zeekr edition debug APK (no auth assets)
+        run: env -u DIPLAY_AUTH_ASSETS_DIR ./gradlew -Pdiplay.edition=zeekr :mobile:assembleDebug --stacktrace
+      - name: Publish APK to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp mobile/build/outputs/apk/debug/mobile-debug.apk ZEEKR-Jar-noauth.apk
+          gh release create "zeekr-jar-${{ github.run_number }}" ZEEKR-Jar-noauth.apk --title "ZEEKR Jar build ${{ github.run_number }}" --notes "Zeekr edition debug APK without auth assets." || gh release upload "zeekr-jar-${{ github.run_number }}" ZEEKR-Jar-noauth.apk --clobber
