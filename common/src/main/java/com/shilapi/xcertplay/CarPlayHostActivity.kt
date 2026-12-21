@@ -5714,7 +5714,15 @@ open class CarPlayHostActivity : ComponentActivity() {
             else setConnectionStage(description, englishDescription)
             LastConnectionProblem.follow(this, status)
         }
-        connectionInstructionsView?.text = connectionInstructions(status)
+        connectionInstructionsView?.apply {
+            text = connectionInstructions(status)
+            val ready = CarPlayBackgroundSession.hotspotReady
+            if (ready != null && ready.passphrase.isNotBlank()) {
+                textSize = 30f
+                typeface = android.graphics.Typeface.MONOSPACE
+                setLineSpacing(0f, 1.25f)
+            }
+        }
         // Keep the actionable tip readable while automatic retries are in progress.
         // Only a working AirPlay session, or a new failure, replaces it.
         if (status is CarPlayStatus.Failed) showConnectionHelp(status)
