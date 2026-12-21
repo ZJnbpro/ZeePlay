@@ -23,7 +23,6 @@ import android.os.SystemClock
 import com.shilapi.xcertplay.BluetoothDiagnosticSnapshot
 import android.provider.Settings
 import android.util.Log
-import android.widget.Toast
 import com.shilapi.xcertplay.airplay.AirPlayListenerIdentity
 import com.shilapi.xcertplay.airplay.AirPlayTcpAccepted
 import com.shilapi.xcertplay.airplay.AirPlayConfig
@@ -1595,15 +1594,6 @@ class CarPlayController(
                     passphrase = hotspotInfo.passphrase,
                 ),
             )
-            if (hotspotInfo.passphrase.isNotBlank()) {
-                val manualJoin = "热点 ${hotspotInfo.ssid}  密码 ${hotspotInfo.passphrase}"
-                Handler(Looper.getMainLooper()).post {
-                    Toast.makeText(appContext, manualJoin, Toast.LENGTH_LONG).show()
-                }
-                Handler(Looper.getMainLooper()).postDelayed({
-                    Toast.makeText(appContext, manualJoin, Toast.LENGTH_LONG).show()
-                }, 4000)
-            }
             onStatus(CarPlayStatus.WaitingForPairedIphone)
 
             val adapter = currentBluetoothAdapter()

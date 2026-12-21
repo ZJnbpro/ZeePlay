@@ -7090,12 +7090,18 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun setConnectionStage(stringId: Int) =
         setConnectionStage(getString(stringId), englishResources.getString(stringId))
 
-    private fun connectionInstructions(status: CarPlayStatus?): String = getString(when {
+    private fun connectionInstructions(status: CarPlayStatus?): String {
+        val ready = CarPlayBackgroundSession.hotspotReady
+        if (wirelessEnabled && ready != null && ready.passphrase.isNotBlank()) {
+            return "在 iPhone 上打开「设置 → 无线局域网」\n连接 ${ready.ssid}\n密码 ${ready.passphrase}"
+        }
+        return getString(when {
         status is CarPlayStatus.IphoneNotListed ->
             if (status.nonHubDeviceListed) R.string.connection_help_usb_device_not_iphone else R.string.connection_help_no_usb_device
         wirelessEnabled -> R.string.keep_your_iphone_nearby_with_bluetooth_and_wi_fi_on_allow
         else -> R.string.use_a_usb_data_cable_and_unlock_your_iphone_allow_trust_an
     })
+    }
 
     private fun showConnectionHelp(failure: CarPlayStatus.Failed?) {
         connectionInstructionsView?.visibility = if (failure == null) View.VISIBLE else View.GONE
