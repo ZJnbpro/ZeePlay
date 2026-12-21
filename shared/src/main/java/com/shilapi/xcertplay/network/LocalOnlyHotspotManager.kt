@@ -184,7 +184,7 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
         // path and rely on the band check below. Android 14/15 also keep the plain path.
         val main = Handler(Looper.getMainLooper())
         val executor = Executor { main.post(it) }
-        if (Build.VERSION.SDK_INT == 33 || Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT == 32 || Build.VERSION.SDK_INT == 33 || Build.VERSION.SDK_INT >= 36) {
             try {
                 val builder = SoftApConfiguration.Builder()
                 SoftApConfiguration.Builder::class.java.getMethod("setSsid", String::class.java)
