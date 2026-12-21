@@ -4914,6 +4914,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 band = status.band,
                 channel = status.channel,
                 backend = status.backend,
+                passphrase = status.passphrase,
             )
             CarPlayStatus.WaitingForPairedIphone ->
                 hotspotStatus.copy(state = getString(R.string.waiting_for_paired_iphone))
@@ -4940,6 +4941,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         hotspotStatusView?.text = buildString {
             append(getString(R.string.hotspot_wireless_prefix)).append(status.state)
             status.ssid?.let { append(getString(R.string.hotspot_ssid_prefix)).append(it) }
+            status.passphrase?.takeIf { it.isNotBlank() }?.let { append("  密码: ").append(it).append("（手机可手动连此热点）") }
             status.backend?.let { append(getString(R.string.hotspot_backend_prefix)).append(it) }
             status.band?.let { append(getString(R.string.hotspot_band_prefix)).append(it) }
             status.channel?.let {
@@ -7369,6 +7371,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val band: String? = null,
         val channel: Int? = null,
         val backend: String? = null,
+        val passphrase: String? = null,
     )
 }
 
