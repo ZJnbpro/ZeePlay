@@ -43,6 +43,12 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
     private var stopped = false
     private var closed = false
 
+    companion object {
+        // Keep one hotspot alive across retries so SSID/passphrase never change under the driver.
+        @Volatile private var cachedReservation: WifiManager.LocalOnlyHotspotReservation? = null
+        @Volatile private var cachedInfo: WirelessHotspotInfo? = null
+    }
+
     /**
      * Starts a LocalOnlyHotspot and waits up to [timeoutMillis] for the live configuration and AP
      * interface. The returned credentials are not retained by this manager.
@@ -52,6 +58,11 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
             "LocalOnlyHotspotManager.start must not run on the main thread"
         }
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
+        cachedInfo?.let { info ->
+            synchronized(stateLock) { reservation = cachedReservation }
+            onDiagnostic("LocalOnlyHotspot: reusing persistent hotspot ${info.ssid}")
+            return info
+        }
 
         val attempt = StartAttempt()
         synchronized(stateLock) {
@@ -119,7 +130,7 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
                 onDiagnostic("LocalOnlyHotspot: advertising channel $advertisedChannel (band ${configuration.bandLabel}) without live verification")
             }
 
-            return WirelessHotspotInfo(
+            val info = WirelessHotspotInfo(
                 ssid = configuration.ssid,
                 passphrase = configuration.passphrase,
                 security = configuration.security,
@@ -136,6 +147,9 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
                 },
                 backend = WirelessHotspotBackend.LOCAL_ONLY_HOTSPOT,
             )
+            cachedReservation = activeReservation
+            cachedInfo = info
+            return info
         } catch (failure: Exception) {
             cleanupFailedStart(attempt, acquiredMulticastLock)
             throw failure
@@ -310,7 +324,8 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
 
         releaseMulticastLock(activeMulticastLock)
         activeObserver?.close()
-        activeReservation?.close()
+        // Persistent hotspot: keep reservation open across retries.
+        if (activeReservation !== cachedReservation) activeReservation?.close()
     }
 
     private fun createCallback(attempt: StartAttempt): WifiManager.LocalOnlyHotspotCallback =
