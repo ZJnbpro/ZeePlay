@@ -43,12 +43,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
     private var stopped = false
     private var closed = false
 
-    companion object {
-        // Keep one hotspot alive across retries so SSID/passphrase never change under the driver.
-        @Volatile private var cachedReservation: WifiManager.LocalOnlyHotspotReservation? = null
-        @Volatile private var cachedInfo: WirelessHotspotInfo? = null
-    }
-
     /**
      * Starts a LocalOnlyHotspot and waits up to [timeoutMillis] for the live configuration and AP
      * interface. The returned credentials are not retained by this manager.
@@ -841,6 +835,8 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
     )
 
     private companion object {
+        @Volatile private var cachedReservation: WifiManager.LocalOnlyHotspotReservation? = null
+        @Volatile private var cachedInfo: WirelessHotspotInfo? = null
         const val MULTICAST_LOCK_TAG = "xcertplay-local-only-hotspot-mdns"
         const val NANOS_PER_MILLISECOND = 1_000_000L
         val INTERFACE_POLL_NANOS: Long = TimeUnit.MILLISECONDS.toNanos(100)
