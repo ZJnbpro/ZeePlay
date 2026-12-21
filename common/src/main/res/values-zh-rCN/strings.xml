@@ -1111,4 +1111,6 @@
     <string name="settings_zeekr_cluster_layout_center">Large map in the centre</string>
     <string name="settings_zeekr_cluster_layout_grid">Calibration grid (for photos)</string>
     <string name="settings_zeekr_cluster_layout_description">Automatic follows the cluster layout chosen in the car, as the stock navigation does. Right or centre can be forced; the map and the car arrow move to that window at once.</string>
+    <string name="local_only_hotspot_title">系统热点（LocalOnlyHotspot）</string>
+    <string name="local_only_hotspot_desc">车机安卓系统自己开热点，iPhone 直连车机，绕开车载热点模块。实验模式：部分固件可能拒绝开启。</string>
 </resources>

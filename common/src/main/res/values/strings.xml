@@ -1154,4 +1154,6 @@
     <string name="settings_zeekr_cluster_layout_center">Large map in the centre</string>
     <string name="settings_zeekr_cluster_layout_grid">Calibration grid (for photos)</string>
     <string name="settings_zeekr_cluster_layout_description">Automatic follows the cluster layout chosen in the car, as the stock navigation does. Right or centre can be forced; the map and the car arrow move to that window at once.</string>
+    <string name="local_only_hotspot_title">System hotspot (LocalOnlyHotspot)</string>
+    <string name="local_only_hotspot_desc">The head unit Android system opens its own hotspot and the iPhone connects directly, bypassing the built-in car hotspot module. Experimental: some firmware may refuse.</string>
 </resources>

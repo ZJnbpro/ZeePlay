@@ -3862,15 +3862,17 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun wirelessLinkControls(parent: LinearLayout) {
         val mode = if (pendingCarHotspotSetup) WirelessHotspotMode.MANUAL else AirPlayPersistence.loadWirelessHotspotMode(this)
-        val modes = listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)
+        val modes = listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)
         // #1256: some firmware has no Wi-Fi Direct at all, so that choice could never connect.
         val wifiDirect = WifiDirectSupport.available(this)
         val titles = listOf(getString(R.string.settings_built_in_car_hotspot_recommended),
+            getString(R.string.local_only_hotspot_title),
             if (wifiDirect) getString(R.string.wifi_direct)
             else "${getString(R.string.wifi_direct)}$VALUE_SEPARATOR${getString(R.string.settings_wifi_direct_unavailable)}",
             getString(R.string.existing_wifi_title))
         val descriptions = listOf(
             getString(R.string.hotspot_mode_manual_desc),
+            getString(R.string.local_only_hotspot_desc),
             getString(if (wifiDirect) R.string.hotspot_mode_p2p_desc else R.string.this_head_unit_does_not_support_wi_fi_direct),
             getString(R.string.existing_wifi_description)
         )
